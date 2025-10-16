@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Ibu Hamil - Posyandu Desa Sehat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <script>
+    let dataIbuHamil = JSON.parse(localStorage.getItem("dataIbuHamil")) || [];
+    let riwayatHapus = [];
+
+    function hitungStatus(berat, tinggi, sistolik, diastolik, lila, hb, nadi, suhu) {
+      const imt = berat / ((tinggi / 100) ** 2);
+      let kategori = "";
+      let deskripsi = "";
+
+      // --- Penilaian Medis tanpa kategori Standar ---
+      if (imt < 18.5 || sistolik < 100 || diastolik < 60 || lila < 23.5 || hb < 11) {
+        kategori = "Kurang";
+        deskripsi = "Hipotrofi / Malnutrisi Energi Kronis (KEK) — Risiko anemia, KEK, dan komplikasi obstetri. Perlu intervensi gizi dan pemantauan ketat.";
+      } else if (imt >= 18.5 && imt <= 24.9 && sistolik >= 100 && sistolik <= 130 && diastolik >= 60 && diastolik <= 85 && hb >= 11 && hb <= 13) {
+        kategori = "Normal";
+        deskripsi = "Eutrofik — Status gizi baik, kondisi fisiologis normal tanpa tanda risiko kehamilan.";
+      } else if (imt >= 28 || sistolik >= 140 || diastolik >= 90 || suhu > 37.5) {
+        kategori = "Lebih";
+        deskripsi = "Hipertensi Gestasional / Obesitas Ringan — Risiko preeklamsia, perlu pengawasan dan rujukan medis.";
+      } else {
+        // Semua kondisi lain masuk Normal agar logika tidak kosong
+        kategori = "Normal";
+        deskripsi = "Eutrofik — Status gizi baik, kondisi fisiologis normal tanpa tanda risiko kehamilan.";
+      }
+
+      return `${kategori} — ${deskripsi}`;
+    }
+
+    function simpanData() {
+      localStorage.setItem("dataIbuHamil", JSON.stringify(dataIbuHamil));
+    }
+
+    function tampilkan() {
+      const tbody = document.getElementById("tabel");
+      tbody.innerHTML = "";
+
+      if (dataIbuHamil.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted">Belum ada data ibu hamil</td></tr>`;
+        return;
+      }
+
+      dataIbuHamil.forEach((ibu, i) => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${ibu.nama}</td>
+            <td>${ibu.umur}</td>
+            <td>${ibu.berat}</td>
+            <td>${ibu.tinggi}</td>
+            <td>${ibu.lila}</td>
+            <td>${ibu.hb}</td>
+            <td>${ibu.sistolik}/${ibu.diastolik}</td>
+            <td>${ibu.nadi}</td>
+            <td>${ibu.suhu}</td>
+            <td>${ibu.status}</td>
+            <td>
+              <button class="btn btn-sm btn-danger" onclick="hapusSatuan(${i})">🗑️ Hapus</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function tambah(e) {
+      e.preventDefault();
+      const nama = ibuNama.value;
+      const umur = parseInt(ibuUmur.value);
+      const berat = parseFloat(ibuBerat.value);
+      const tinggi = parseFloat(ibuTinggi.value);
+      const lila = parseFloat(ibuLila.value);
+      const hb = parseFloat(ibuHb.value);
+      const sistolik = parseInt(ibuSistolik.value);
+      const diastolik = parseInt(ibuDiastolik.value);
+      const nadi = parseInt(ibuNadi.value);
+      const suhu = parseFloat(ibuSuhu.value);
+
+      const status = hitungStatus(berat, tinggi, sistolik, diastolik, lila, hb, nadi, suhu);
+
+      dataIbuHamil.push({ nama, umur, berat, tinggi, lila, hb, sistolik, diastolik, nadi, suhu, status });
+      simpanData();
+      tampilkan();
+      e.target.reset();
+    }
+
+    function hapusSatuan(index) {
+      if (confirm(`Hapus data ibu: ${dataIbuHamil[index].nama}?`)) {
+        riwayatHapus.push(dataIbuHamil[index]);
+        dataIbuHamil.splice(index, 1);
+        simpanData();
+        tampilkan();
+        document.getElementById("undoBtn").disabled = false;
+      }
+    }
+
+    function undoData() {
+      if (riwayatHapus.length > 0) {
+        const terakhir = riwayatHapus.pop();
+        dataIbuHamil.push(terakhir);
+        simpanData();
+        tampilkan();
+        if (riwayatHapus.length === 0) {
+          document.getElementById("undoBtn").disabled = true;
+        }
+      }
+    }
+  </script>
+</head>
+
+<body onload="tampilkan()">
+  <div class="container py-4">
+    <h2 class="text-warning mb-3">🤰 Data Ibu Hamil</h2>
+    <p>Gunakan form ini untuk mencatat data ibu hamil secara manual beserta kondisi klinis berdasarkan parameter medis utama (berat badan, tekanan darah, LILA, Hb, nadi, dan suhu).</p>
+
+    <!-- Form Input -->
+    <form onsubmit="tambah(event)" class="row g-3 mb-4">
+      <div class="col-md-3">
+        <label class="form-label">Nama Ibu</label>
+        <input id="ibuNama" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Umur (tahun)</label>
+        <input id="ibuUmur" type="number" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Berat Badan (kg)</label>
+        <input id="ibuBerat" type="number" step="0.1" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Tinggi Badan (cm)</label>
+        <input id="ibuTinggi" type="number" step="0.1" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Lingkar Lengan Atas (cm)</label>
+        <input id="ibuLila" type="number" step="0.1" class="form-control" required>
+      </div>
+
+      <div class="col-md-2">
+        <label class="form-label">Kadar Hb (g/dL)</label>
+        <input id="ibuHb" type="number" step="0.1" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Tensi Sistolik</label>
+        <input id="ibuSistolik" type="number" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Tensi Diastolik</label>
+        <input id="ibuDiastolik" type="number" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Denyut Nadi (bpm)</label>
+        <input id="ibuNadi" type="number" class="form-control" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Suhu Tubuh (°C)</label>
+        <input id="ibuSuhu" type="number" step="0.1" class="form-control" required>
+      </div>
+
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-warning">➕ Tambah Data</button>
+        <button type="button" id="undoBtn" class="btn btn-secondary" onclick="undoData()" disabled>↩️ Undo Hapus</button>
+      </div>
+    </form>
+
+    <!-- Tabel Data -->
+    <table class="table table-bordered table-striped">
+      <thead class="table-warning">
+        <tr>
+          <th>No</th>
+          <th>Nama</th>
+          <th>Umur</th>
+          <th>Berat</th>
+          <th>Tinggi</th>
+          <th>LILA</th>
+          <th>Hb</th>
+          <th>Tensi</th>
+          <th>Nadi</th>
+          <th>Suhu</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabel"></tbody>
+    </table>
+
+    <!-- Deskripsi Kategori Medis -->
+    <h4 class="mt-5 text-warning">📋 Kategori Medis dan Penjelasan</h4>
+    <div class="table-responsive">
+      <table class="table table-bordered">
+        <thead class="table-secondary">
+          <tr>
+            <th>Kategori</th>
+            <th>Istilah Medis</th>
+            <th>Deskripsi Medis Singkat</th>
+            <th>Penilaian Klinis</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Normal</strong></td>
+            <td><em>Eutrofik (Status gizi baik)</em></td>
+            <td>Berat badan dan LILA ≥ 23,5 cm, tekanan darah 110/70–120/80 mmHg, Hb ≥ 11 g/dL, nadi dan suhu tubuh stabil, tidak ada keluhan klinis.</td>
+            <td>Kondisi fisiologis normal, status gizi optimal, tumbuh kembang janin sesuai usia kehamilan, tidak memerlukan intervensi medis khusus, pemantauan rutin cukup dilakukan.</td>
+          </tr>
+          <tr>
+            <td><strong>Kurang</strong></td>
+            <td><em>Hipotrofi / Malnutrisi Energi Kronis (KEK)</em></td>
+            <td>LILA < 23,5 cm, Hb < 11 g/dL, berat badan rendah, tekanan darah < 100/60 mmHg, nadi cepat/lemah, risiko anemia dan lemas.</td>
+            <td>Risiko anemia, pertumbuhan janin terhambat, komplikasi obstetri meningkat; perlu intervensi gizi (suplementasi zat besi, protein, kalori), edukasi gizi, dan pemantauan klinis intensif.</td>
+          </tr>
+          <tr>
+            <td><strong>Lebih</strong></td>
+            <td><em>Hipertensi Gestasional / Obesitas Ringan</em></td>
+            <td>Tensi ≥ 140/90 mmHg, IMT tinggi, berat badan berlebih, suhu > 37,5°C, nadi cepat, risiko preeklamsia, aktivitas fisik terbatas.</td>
+            <td>Risiko preeklamsia, hipertensi, dan komplikasi metabolik; perlu pengawasan medis ketat, konseling diet, aktivitas fisik terkontrol, serta pemantauan laboratorium dan tanda vital secara berkala.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <a href="beranda.html" class="btn btn-secondary mt-3">⬅ Kembali ke Beranda</a>
+  </div>
+</body>
+</html>
